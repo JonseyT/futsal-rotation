@@ -3,38 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Futsal Rotation</title>
+<title>Futsal Sub Rotation</title>
 <style>
   :root {
     --host-bg: #ffffff;
-    --host-fg: #111827;
+    --host-fg: #0a0a0a;
     --host-fg-muted: #6b7280;
-    --host-card: #f9fafb;
-    --host-card-fg: #111827;
+    --host-card: #f4f5f7;
+    --host-card-fg: #0a0a0a;
     --host-input: #ffffff;
-    --host-muted: #f3f4f6;
-    --host-border: #e5e7eb;
+    --host-muted: #e9ebee;
+    --host-border: #d1d5db;
     --host-border-hover: #9ca3af;
-    --host-primary: #2563eb;
-    --host-secondary: #f3f4f6;
-    --host-secondary-fg: #111827;
-    --host-success: #16a34a;
-    --host-error: #dc2626;
+    --host-primary: #1e3a8a;
+    --host-secondary: #e9ebee;
+    --host-secondary-fg: #0a0a0a;
+    --host-success: #15803d;
+    --host-error: #b91c1c;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --host-bg: #0b0f19;
-      --host-fg: #f9fafb;
-      --host-fg-muted: #9ca3af;
-      --host-card: #111827;
-      --host-card-fg: #f9fafb;
-      --host-input: #1f2937;
-      --host-muted: #1f2937;
-      --host-border: #374151;
-      --host-border-hover: #6b7280;
-      --host-primary: #3b82f6;
-      --host-secondary: #1f2937;
-      --host-secondary-fg: #f9fafb;
+      --host-bg: #0a0a0a;
+      --host-fg: #f5f5f5;
+      --host-fg-muted: #a3a3a3;
+      --host-card: #141414;
+      --host-card-fg: #f5f5f5;
+      --host-input: #1c1c1c;
+      --host-muted: #1f1f1f;
+      --host-border: #333333;
+      --host-border-hover: #5a5a5a;
+      --host-primary: #2563eb;
+      --host-secondary: #1f1f1f;
+      --host-secondary-fg: #f5f5f5;
       --host-success: #22c55e;
       --host-error: #ef4444;
     }
@@ -44,7 +44,7 @@
 </style>
 <style>
   .app { max-width: 700px; margin: 0 auto; padding: 4px 0 28px; }
-  .eyebrow { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--host-fg-muted); margin-bottom: 6px; }
+  .eyebrow { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--host-primary); font-weight: 600; margin-bottom: 6px; }
   h1 { font-size: 24px; line-height: 1.2; font-weight: 500; margin: 0 0 8px; }
   .lede { margin: 0; font-size: 14px; line-height: 1.5; color: var(--host-fg-muted); }
   .card { background: var(--host-card); border: 1px solid var(--host-border); border-radius: 12px; padding: 16px; margin-top: 16px; }
@@ -52,7 +52,7 @@
   label { display: block; font-size: 12px; font-weight: 500; color: var(--host-fg); }
   label span { display: block; font-size: 10px; font-weight: 400; color: var(--host-fg-muted); margin-top: 1px; }
   input, select { width: 100%; margin-top: 5px; padding: 8px 9px; font: inherit; font-size: 13px; color: var(--host-fg); background: var(--host-input); border: 1px solid var(--host-border); border-radius: 7px; outline: none; }
-  input:focus, select:focus { border-color: var(--host-border-hover); }
+  input:focus, select:focus { border-color: var(--host-primary); }
   input::placeholder { color: var(--host-fg-muted); }
   .fixed-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .fixed-chip { padding: 5px 9px; border-radius: 6px; font-size: 11px; background: var(--host-muted); border: 1px solid var(--host-border); color: var(--host-fg-muted); }
@@ -65,6 +65,7 @@
   button { font: inherit; font-size: 12px; font-weight: 500; padding: 9px 13px; border-radius: 7px; border: 1px solid var(--host-border); cursor: pointer; background: var(--host-secondary); color: var(--host-secondary-fg); }
   button:hover { border-color: var(--host-border-hover); }
   button.primary { background: var(--host-primary); color: #fff; border-color: var(--host-primary); }
+  button.primary:hover { filter: brightness(1.12); }
   button.small { padding: 5px 9px; font-size: 11px; }
   button.ghost { background: transparent; color: var(--host-fg); }
   .msg { min-height: 17px; margin: 10px 0 0; font-size: 11px; color: var(--host-fg-muted); }
@@ -95,8 +96,8 @@
   .schedule .role-col { width: 11%; }
   .schedule .bench-col { width: 22%; }
   .chip { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 3px 6px; margin: 1px; border-radius: 5px; font-size: 11px; font-weight: 500; border: 1px solid transparent; overflow-wrap: anywhere; line-height: 1.2; }
-  .chip.d { background: rgba(59,130,246,.15); border-color: rgba(59,130,246,.32); }
-  .chip.o { background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.34); }
+  .chip.d { background: rgba(30,58,138,.14); border-color: rgba(30,58,138,.38); color: var(--host-fg); }
+  .chip.o { background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.38); color: var(--host-fg); }
   .chip.b { background: var(--host-muted); border-color: var(--host-border); color: var(--host-fg-muted); font-weight: 400; }
   .chip.in { outline: 2px solid var(--host-primary); outline-offset: -1px; }
   .half-row th { padding-top: 14px; font-size: 11px; color: var(--host-fg); text-transform: none; letter-spacing: 0; }
@@ -106,9 +107,13 @@
   .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 2px; font-size: 10px; color: var(--host-fg-muted); }
   .legend span { display: inline-flex; align-items: center; gap: 4px; }
   .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
-  .dot.d { background: rgba(59,130,246,.5); }
-  .dot.o { background: rgba(245,158,11,.55); }
+  .dot.d { background: rgba(30,58,138,.55); }
+  .dot.o { background: rgba(245,158,11,.6); }
   .dot.b { background: var(--host-border); }
+  @media (prefers-color-scheme: dark) {
+    .chip.d { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.45); }
+    .dot.d { background: rgba(59,130,246,.6); }
+  }
   @media (max-width: 560px) {
     .settings { grid-template-columns: 1fr 1fr; }
     .fairness { grid-template-columns: 1fr 1fr; }
@@ -127,7 +132,7 @@
 </head>
 <body>
 <div class="app">
-  <div class="eyebrow">U11 futsal rotation</div>
+  <div class="eyebrow">Futsal Sub Rotation</div>
   <h1 id="headline">Futsal Rotation</h1>
   <p class="lede">Set the roster, enter first names, and build a rotation with two defenders and two attackers. Shift length is chosen automatically so everyone gets the same minutes while no stint exceeds six minutes.</p>
 
