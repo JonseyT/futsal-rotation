@@ -461,11 +461,11 @@
       return `<tr><td>${esc(name)}</td><td class="num">${minutes[i].toFixed(1)}</td><td class="num">${dCounts[i]}</td><td class="num">${oCounts[i]}</td><td class="num">${longest[i].toFixed(1)}</td><td class="num">${totalShifts - shifts[i]}</td><td><div class="bar"><span style="width:${pct}%"></span></div></td></tr>`;
     }).join("");
 
-    // Countdown clock. Each half starts at its total length and counts toward 0.
-    // Play window counts down within the shift. Sub window shows the 10s AFTER the shift
-    // ends (whistle -> changeover), also counting down.
+    // Countdown clock anchored to the play clock only.
+    // Each half's playable time = shiftsPerHalf * shiftSec, starting at that total and counting to 0.
+    // The sub window is the 10s trailing each shift's play end (whistle -> changeover), also counting down.
     const shiftsPerHalf = rows.length / (halves === 2 ? 2 : 1);
-    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
+    const halfLenSec = shiftsPerHalf * shiftSec;
 
     let html = "", currentHalf = 0, prevOn = new Set();
     rows.forEach((r) => {
@@ -477,7 +477,7 @@
       const on = new Set([...r.d, ...r.o]);
       const incoming = r.index === 0 ? new Set() : new Set([...on].filter(id => !prevOn.has(id)));
 
-      // Play window on a countdown clock: from (halfLen - playStart) down to (halfLen - playEnd).
+      // Play window: from (halfLen - playStart) down to (halfLen - playEnd). Shift 0 starts at halfLen.
       const playFrom = halfLenSec - r.playStart;
       const playTo = halfLenSec - r.playEnd;
       const play = `${fmt(playFrom)}–${fmt(playTo)}`;
@@ -539,7 +539,7 @@
     const shiftSec = lastShiftSec;
     const halves = lastRows.length > 7 ? 2 : 1;
     const shiftsPerHalf = lastRows.length / halves;
-    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
+    const halfLenSec = shiftsPerHalf * shiftSec;
     const lines = [`Keeper: ${lastKeeper}`, ""];
     let currentHalf = 0;
     for (const r of lastRows) {
