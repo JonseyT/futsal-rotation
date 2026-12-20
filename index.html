@@ -92,10 +92,10 @@
   .num { font-variant-numeric: tabular-nums; }
   .schedule { table-layout: fixed; }
   .schedule .play { width: 58px; font-variant-numeric: tabular-nums; font-size: 11px; white-space: nowrap; }
-  .schedule .window { width: 58px; font-variant-numeric: tabular-nums; font-size: 10px; color: var(--host-fg-muted); white-space: nowrap; }
-  .schedule .sub-col { width: 13%; }
+  .schedule .window { width: 84px; font-variant-numeric: tabular-nums; font-size: 10px; color: var(--host-fg-muted); white-space: nowrap; }
+  .schedule .sub-col { width: 12%; }
   .schedule .role-col { width: 11%; }
-  .schedule .bench-col { width: 15%; }
+  .schedule .bench-col { width: 14%; }
   .schedule td { overflow-wrap: anywhere; }
   .chip { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 3px 6px; margin: 1px; border-radius: 5px; font-size: 11px; font-weight: 500; border: 1px solid transparent; overflow-wrap: anywhere; line-height: 1.2; }
   .chip.d { background: rgba(30,58,138,.14); border-color: rgba(30,58,138,.38); color: var(--host-fg); }
@@ -124,10 +124,11 @@
     .settings { grid-template-columns: 1fr 1fr; }
     .fairness { grid-template-columns: 1fr 1fr; }
     .schedule { font-size: 11px; }
-    .schedule .play, .schedule .window { width: 52px; }
-    .schedule .sub-col { width: 14%; }
+    .schedule .play { width: 52px; }
+    .schedule .window { width: 76px; }
+    .schedule .sub-col { width: 13%; }
     .schedule .role-col { width: 10%; }
-    .schedule .bench-col { width: 14%; }
+    .schedule .bench-col { width: 13%; }
   }
   @media print {
     .setup, .actions, .legend, .no-print { display: none !important; }
@@ -225,7 +226,7 @@
           <thead>
             <tr>
               <th class="play">Play</th>
-              <th class="window">Changeover</th>
+              <th class="window">Sub Window</th>
               <th class="role-col">D1</th>
               <th class="role-col">D2</th>
               <th class="role-col">O1</th>
@@ -530,7 +531,7 @@
       const outTxt = r.out.length ? r.out.map(i => lastNameList[i]).join(", ") : "—";
       const inTxt = r.in.length ? r.in.map(i => lastNameList[i]).join(", ") : "—";
       const window = r.index < 6 ? `${fmt(r.windowStart)}-${fmt(r.windowEnd)}` : r.half === 1 && twoHalves ? "Halftime" : "End";
-      lines.push(`${fmt(r.playStart)}-${fmt(r.playEnd)} | Changeover: ${window} | D: ${d} | O: ${o} | Out: ${outTxt} | In: ${inTxt} | Bench: ${b}`);
+      lines.push(`${fmt(r.playStart)}-${fmt(r.playEnd)} | Sub Window: ${window} | D: ${d} | O: ${o} | Out: ${outTxt} | In: ${inTxt} | Bench: ${b}`);
     }
     const text = lines.join("\n");
     const done = () => { $("outMsg").textContent = "Copied to clipboard."; $("outMsg").className = "msg good"; };
