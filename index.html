@@ -461,6 +461,12 @@
       return `<tr><td>${esc(name)}</td><td class="num">${minutes[i].toFixed(1)}</td><td class="num">${dCounts[i]}</td><td class="num">${oCounts[i]}</td><td class="num">${longest[i].toFixed(1)}</td><td class="num">${totalShifts - shifts[i]}</td><td><div class="bar"><span style="width:${pct}%"></span></div></td></tr>`;
     }).join("");
 
+    // Countdown clock. Each half starts at its total length and counts toward 0.
+    // Play window counts down within the shift. Sub window shows the 10s AFTER the shift
+    // ends (whistle -> changeover), also counting down.
+    const shiftsPerHalf = rows.length / (halves === 2 ? 2 : 1);
+    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
+
     let html = "", currentHalf = 0, prevOn = new Set();
     rows.forEach((r) => {
       if (r.half !== currentHalf) {
@@ -470,10 +476,21 @@
       }
       const on = new Set([...r.d, ...r.o]);
       const incoming = r.index === 0 ? new Set() : new Set([...on].filter(id => !prevOn.has(id)));
-      const play = `${fmt(r.playStart)}–${fmt(r.playEnd)}`;
+
+      // Play window on a countdown clock: from (halfLen - playStart) down to (halfLen - playEnd).
+      const playFrom = halfLenSec - r.playStart;
+      const playTo = halfLenSec - r.playEnd;
+      const play = `${fmt(playFrom)}–${fmt(playTo)}`;
+
+      // Sub window: the 10s right after the shift ends, counting down from the boundary.
       let window;
-      if (r.index < 6) window = `${fmt(r.windowStart)}–${fmt(r.windowEnd)}`;
-      else window = r.half === 1 && halves === 2 ? "Halftime" : "End";
+      if (r.index < shiftsPerHalf - 1) {
+        const winFrom = halfLenSec - r.playEnd;
+        const winTo = halfLenSec - r.windowEnd;
+        window = `${fmt(winFrom)}–${fmt(winTo)}`;
+      } else {
+        window = r.half === 1 && halves === 2 ? "Halftime" : "End";
+      }
 
       const outCell = r.out.length ? r.out.map(id => subChip(id, "out", names)).join("") : `<span class="chip none">—</span>`;
       const inCell = r.in.length ? r.in.map(id => subChip(id, "in", names)).join("") : `<span class="chip none">—</span>`;
@@ -519,9 +536,12 @@
 
   function copyText() {
     if (!lastRows || !lastNameList) return;
+    const shiftSec = lastShiftSec;
+    const halves = lastRows.length > 7 ? 2 : 1;
+    const shiftsPerHalf = lastRows.length / halves;
+    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
     const lines = [`Keeper: ${lastKeeper}`, ""];
     let currentHalf = 0;
-    const twoHalves = lastRows.length > 7;
     for (const r of lastRows) {
       if (r.half !== currentHalf) {
         if (currentHalf === 1) lines.push("", "Halftime", "");
@@ -533,8 +553,11 @@
       const b = r.bench.map(i => lastNameList[i]).join(", ");
       const outTxt = r.out.length ? r.out.map(i => lastNameList[i]).join(", ") : "—";
       const inTxt = r.in.length ? r.in.map(i => lastNameList[i]).join(", ") : "—";
-      const window = r.index < 6 ? `${fmt(r.windowStart)}-${fmt(r.windowEnd)}` : r.half === 1 && twoHalves ? "Halftime" : "End";
-      lines.push(`${fmt(r.playStart)}-${fmt(r.playEnd)} | Sub Window: ${window} | D: ${d} | O: ${o} | Out: ${outTxt} | In: ${inTxt} | Bench: ${b}`);
+      const playFrom = halfLenSec - r.playStart, playTo = halfLenSec - r.playEnd;
+      let window;
+      if (r.index < shiftsPerHalf - 1) window = `${fmt(halfLenSec - r.playEnd)}-${fmt(halfLenSec - r.windowEnd)}`;
+      else window = r.half === 1 && halves === 2 ? "Halftime" : "End";
+      lines.push(`${fmt(playFrom)}-${fmt(playTo)} | Sub Window: ${window} | D: ${d} | O: ${o} | Out: ${outTxt} | In: ${inTxt} | Bench: ${b}`);
     }
     const text = lines.join("\n");
     const done = () => { $("outMsg").textContent = "Copied to clipboard."; $("outMsg").className = "msg good"; };
@@ -602,7 +625,7 @@
     state.halves = Number(state.halves) === 1 ? 1 : 2;
     state.keeper = cleanName(state.keeper) || "Keeper";
     if (!Array.isArray(state.names) || state.names.length !== state.fieldCount) {
-      state.names = Array.from({ length: state.fieldCount }, () => defaultName(i));
+      state.names = Array.from({ length: state.fieldCount }, (_, i) => defaultName(i));
     }
   }
   setInputsFromState();
