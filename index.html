@@ -319,6 +319,7 @@
 
   function simulate(n, shiftsPerHalf, halves) {
     const totalShifts = shiftsPerHalf * halves;
+    const shiftSec = shiftMinutes(n) * 60;
     const players = Array.from({ length: n }, (_, i) => ({ id: i, on: false, role: null, total: 0, d: 0, o: 0, consec: 0, rest: 0 }));
 
     const starters = shuffle([...players]).slice(0, 4);
@@ -357,9 +358,11 @@
         });
       }
 
+      // Pure play-clock values: shift i plays from i*shiftSec to (i+1)*shiftSec.
+      // The changeover window trails the play end. No window padding inside playStart.
       const localIndex = shift % shiftsPerHalf;
-      const playStart = localIndex * (shiftMinutes(n) * 60 + WINDOW_SEC);
-      const playEnd = playStart + shiftMinutes(n) * 60;
+      const playStart = localIndex * shiftSec;
+      const playEnd = playStart + shiftSec;
       const dIds = players.filter(p => p.on && p.role === "D").map(p => p.id);
       const oIds = players.filter(p => p.on && p.role === "O").map(p => p.id);
       const onIds = new Set([...dIds, ...oIds]);
