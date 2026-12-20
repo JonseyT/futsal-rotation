@@ -461,12 +461,13 @@
       return `<tr><td>${esc(name)}</td><td class="num">${minutes[i].toFixed(1)}</td><td class="num">${dCounts[i]}</td><td class="num">${oCounts[i]}</td><td class="num">${longest[i].toFixed(1)}</td><td class="num">${totalShifts - shifts[i]}</td><td><div class="bar"><span style="width:${pct}%"></span></div></td></tr>`;
     }).join("");
 
-    // Countdown clock. The half's full clock length includes the trailing changeover of
-    // every shift, so the half starts at shiftsPerHalf * (shiftSec + WINDOW_SEC).
-    // Each shift's play window is measured back from that anchor by its play-only offset
-    // PLUS the changeovers that follow it, so shift 0 starts exactly at the half length.
+    // Countdown clock. Only the changeovers BETWEEN shifts fall inside the half clock;
+    // the final changeover runs after the last whistle. So the half starts at
+    // shiftsPerHalf * shiftSec + (shiftsPerHalf - 1) * WINDOW_SEC (e.g. 22:00, not 22:10),
+    // and each shift's play window is measured back from that anchor by its play offset
+    // plus the changeovers that trail every earlier shift.
     const shiftsPerHalf = rows.length / (halves === 2 ? 2 : 1);
-    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
+    const halfLenSec = shiftsPerHalf * shiftSec + (shiftsPerHalf - 1) * WINDOW_SEC;
 
     let html = "", currentHalf = 0, prevOn = new Set();
     rows.forEach((r) => {
@@ -544,7 +545,7 @@
     const shiftSec = lastShiftSec;
     const halves = lastRows.length > 7 ? 2 : 1;
     const shiftsPerHalf = lastRows.length / halves;
-    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
+    const halfLenSec = shiftsPerHalf * shiftSec + (shiftsPerHalf - 1) * WINDOW_SEC;
     const lines = [`Keeper: ${lastKeeper}`, ""];
     let currentHalf = 0;
     for (const r of lastRows) {
