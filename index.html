@@ -107,4 +107,501 @@
   .break-row th { padding: 9px 6px; font-size: 10px; color: var(--host-fg-muted); background: var(--host-muted); text-align: center; text-transform: none; letter-spacing: 0; }
   .schedule tr:last-child td { border-bottom: 0; }
   .note { margin: 12px 0 0; font-size: 11px; line-height: 1.5; color: var(--host-fg-muted); }
-  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 2px; font
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 2px; font-size: 10px; color: var(--host-fg-muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .dot.d { background: rgba(30,58,138,.55); }
+  .dot.o { background: rgba(245,158,11,.6); }
+  .dot.b { background: var(--host-border); }
+  .dot.out { background: rgba(239,68,68,.6); }
+  .dot.in { background: rgba(34,197,94,.6); }
+  @media (prefers-color-scheme: dark) {
+    .chip.d { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.45); }
+    .dot.d { background: rgba(59,130,246,.6); }
+  }
+  @media (max-width: 620px) {
+    .settings { grid-template-columns: 1fr 1fr; }
+    .fairness { grid-template-columns: 1fr 1fr; }
+    .schedule { font-size: 11px; }
+    .schedule .sub-col { width: 16%; }
+    .schedule .bench-col { width: 15%; }
+  }
+  @media print {
+    .setup, .actions, .legend, .no-print { display: none !important; }
+    .app { max-width: none; padding: 0; }
+    .card { border: 0; padding: 0; margin: 0; }
+    body, .app { color: #000; }
+    .chip, .metric, .keeper-badge { border: 1px solid #999; background: #fff; color: #000; }
+    .schedule, .summary-table { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="eyebrow">Futsal Sub Rotation</div>
+  <h1 id="headline">Futsal Rotation</h1>
+  <p class="lede">Set the roster, enter first names, and build a rotation with two defenders and two attackers. Shift length is chosen automatically so everyone gets the same minutes while no stint exceeds six minutes.</p>
+
+  <section class="card setup">
+    <div class="settings">
+      <label>Field players
+        <span>not counting keeper</span>
+        <input id="fieldCount" type="number" min="6" max="9" value="7" inputmode="numeric">
+      </label>
+      <label>Keeper first name
+        <span>fixed, not rotated</span>
+        <input id="keeper" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Keeper">
+      </label>
+      <label>Halves
+        <span>schedule length</span>
+        <select id="halves">
+          <option value="1">1 half</option>
+          <option value="2" selected>2 halves</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="fixed-row">
+      <span class="fixed-chip" id="shiftChip">3:00 play</span>
+      <span class="fixed-chip">0:10 changeover</span>
+      <span class="fixed-chip">2 defense / 2 offense</span>
+      <span class="fixed-chip">6:00 cap</span>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <div class="section-title">Field players</div>
+        <div class="section-note" id="rosterMeta">Total roster: 8 (7 field + 1 keeper)</div>
+      </div>
+      <button class="small ghost" id="shuffle" type="button">Shuffle names</button>
+    </div>
+    <div class="roster-grid" id="rosterGrid"></div>
+
+    <div class="actions">
+      <button class="primary" id="generate" type="button">Build schedule</button>
+      <button class="secondary" id="reset" type="button">Reset</button>
+    </div>
+    <p class="msg good" id="setupMsg" role="status" aria-live="polite"></p>
+    <p class="note">The 10-second changeover is part of the clock, not rest. If the whistle is late, sub at the next whistle and trim the next shift.</p>
+  </section>
+
+  <section id="output">
+    <div class="card">
+      <div class="out-head">
+        <div>
+          <h2>Rotation</h2>
+          <p id="outMeta"></p>
+        </div>
+        <div class="keeper-badge" id="keeperBadge">Keeper: Keeper</div>
+      </div>
+
+      <div class="fairness">
+        <div class="metric"><b id="metricMin">0.0</b><span>fewest minutes</span></div>
+        <div class="metric"><b id="metricMax">0.0</b><span>most minutes</span></div>
+        <div class="metric"><b id="metricLongest">0.0</b><span>longest stint</span></div>
+      </div>
+      <div id="fairnessBadge"></div>
+
+      <div class="legend">
+        <span><i class="dot out"></i>Coming off</span>
+        <span><i class="dot in"></i>Coming on</span>
+        <span><i class="dot d"></i>Defense</span>
+        <span><i class="dot o"></i>Offense</span>
+        <span><i class="dot b"></i>Bench</span>
+      </div>
+
+      <table class="summary-table" aria-label="Minutes and role balance by player">
+        <thead>
+          <tr><th>Player</th><th>Min</th><th>D</th><th>O</th><th>Longest</th><th>Rest</th><th>Load</th></tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+
+      <div style="margin-top:18px">
+        <table class="schedule" aria-label="Substitution schedule">
+          <thead>
+            <tr>
+              <th class="play">Play</th>
+              <th class="window">Changeover</th>
+              <th class="sub-col">Out</th>
+              <th class="sub-col">In</th>
+              <th class="role-col">D1</th>
+              <th class="role-col">D2</th>
+              <th class="role-col">O1</th>
+              <th class="role-col">O2</th>
+              <th class="bench-col">Bench</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+
+      <p class="note" id="bottomNote"></p>
+
+      <div class="actions no-print">
+        <button class="secondary" id="printBtn" type="button">Print</button>
+        <button class="secondary" id="copyBtn" type="button">Copy as text</button>
+        <button class="secondary" id="rebuild" type="button">Rebuild</button>
+      </div>
+      <p class="msg good" id="outMsg" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY = "futsal_max6_names_v2";
+  const SAMPLE = ["Ava", "Mia", "Zoe", "Lily", "Ella", "Grace", "Nora", "Chloe", "Ruby", "Ivy", "Maya", "Sofia"];
+  const WINDOW_SEC = 10;
+  const MAX_STINT = 6;
+
+  const shiftMinutes = (n) => (n <= 7 ? 3 : n === 8 ? 4 : 4.5);
+  const defaultHalves = (n) => (n <= 7 ? 2 : 1);
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+  const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+  const defaultName = (i) => SAMPLE[i] || `Player ${i + 1}`;
+
+  let state = { fieldCount: 7, keeper: "Keeper", halves: 2, names: SAMPLE.slice(0, 7) };
+  let lastRows = null, lastNameList = null, lastKeeper = "Keeper", lastShiftSec = 180;
+
+  function loadState() {
+    try { const raw = localStorage.getItem(KEY); if (!raw) return null; const d = JSON.parse(raw); return d && typeof d === "object" ? d : null; } catch { return null; }
+  }
+  function saveState() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+  const cleanName = (v) => String(v || "").replace(/\s+/g, " ").trim().slice(0, 16);
+  const readNames = () => [...$("rosterGrid").querySelectorAll("input")].map((inp, i) => cleanName(inp.value) || defaultName(i));
+
+  function uniqueNames(raw) {
+    const used = new Set();
+    return raw.map((v, i) => {
+      const base = cleanName(v) || defaultName(i);
+      let name = base, k = 2;
+      while (used.has(name)) { name = `${base} ${k}`; k += 1; }
+      used.add(name);
+      return name;
+    });
+  }
+
+  function renderRoster() {
+    const n = clamp(Number($("fieldCount").value) || 7, 6, 9);
+    $("fieldCount").value = n;
+    const names = Array.isArray(state.names) ? state.names : [];
+    $("rosterGrid").innerHTML = Array.from({ length: n }, (_, i) => {
+      const val = cleanName(names[i] || defaultName(i));
+      return `<input maxlength="16" autocomplete="off" spellcheck="false" aria-label="Player ${i + 1} first name" placeholder="First name" value="${esc(val)}">`;
+    }).join("");
+    $("rosterMeta").textContent = `Total roster: ${n + 1} (${n} field + 1 keeper)`;
+    $("shiftChip").textContent = `${fmt(shiftMinutes(n) * 60)} play`;
+
+    $("rosterGrid").querySelectorAll("input").forEach(inp => {
+      inp.addEventListener("input", () => {
+        inp.value = inp.value.replace(/\s+/g, " ");
+        state.names = readNames();
+        saveState();
+        $("setupMsg").textContent = "Roster changed. Press Build schedule.";
+        $("setupMsg").className = "msg";
+      });
+      inp.addEventListener("focus", () => inp.select());
+    });
+  }
+
+  const topBy = (arr, scoreFn, count) => [...arr].sort((a, b) => scoreFn(b) - scoreFn(a)).slice(0, count);
+
+  function simulate(n, shiftsPerHalf, halves) {
+    const totalShifts = shiftsPerHalf * halves;
+    const players = Array.from({ length: n }, (_, i) => ({ id: i, on: false, role: null, total: 0, d: 0, o: 0, consec: 0, rest: 0 }));
+
+    const starters = shuffle([...players]).slice(0, 4);
+    starters.forEach((p, i) => { p.on = true; p.role = i < 2 ? "D" : "O"; });
+
+    const rows = [];
+    for (let shift = 0; shift < totalShifts; shift++) {
+      let outIds = [], inIds = [];
+      if (shift > 0) {
+        if (shift === shiftsPerHalf) players.forEach(p => { p.consec = 0; p.rest = 0; });
+        const bench = players.filter(p => !p.on);
+        const outCount = Math.min(2, bench.length);
+        let out = [];
+        if (outCount > 0) {
+          const on = players.filter(p => p.on);
+          const must = on.filter(p => p.consec >= 2);
+          const key = (p) => p.consec * 10000 + p.total * 50 + (p.role === "D" ? p.d : p.o) * 3;
+          if (must.length >= outCount) out = topBy(must, key, outCount);
+          else { out = [...must]; out.push(...topBy(on.filter(p => !must.includes(p)), key, outCount - out.length)); }
+        }
+        const incoming = [];
+        for (const p of out) {
+          const role = p.role;
+          const cands = bench.filter(x => !incoming.includes(x));
+          if (!cands.length) break;
+          const pick = topBy(cands, x => -x.total * 1000 - x.rest * 55 - (role === "D" ? x.d : x.o) * 220, 1)[0];
+          if (pick) incoming.push(pick);
+        }
+        outIds = out.map(p => p.id);
+        inIds = incoming.map(p => p.id);
+        out.forEach((p, i) => {
+          const role = p.role;
+          p.on = false; p.role = null; p.consec = 0; p.rest = 0;
+          const inP = incoming[i];
+          if (inP) { inP.on = true; inP.role = role; inP.consec = 0; inP.rest = 0; }
+        });
+      }
+
+      const localIndex = shift % shiftsPerHalf;
+      const playStart = localIndex * (shiftMinutes(n) * 60 + WINDOW_SEC);
+      const playEnd = playStart + shiftMinutes(n) * 60;
+      const dIds = players.filter(p => p.on && p.role === "D").map(p => p.id);
+      const oIds = players.filter(p => p.on && p.role === "O").map(p => p.id);
+      const onIds = new Set([...dIds, ...oIds]);
+      const benchIds = players.filter(p => !onIds.has(p.id)).map(p => p.id);
+
+      rows.push({ half: shift < shiftsPerHalf ? 1 : 2, index: localIndex, playStart, playEnd, windowStart: playEnd, windowEnd: playEnd + WINDOW_SEC, d: dIds, o: oIds, bench: benchIds, out: outIds, in: inIds });
+
+      players.forEach(p => {
+        if (p.on) { p.total += 1; if (p.role === "D") p.d += 1; else p.o += 1; p.consec += 1; }
+        else p.rest += 1;
+      });
+    }
+    return rows;
+  }
+
+  function scoreRows(rows, n) {
+    const totals = Array(n).fill(0), d = Array(n).fill(0), o = Array(n).fill(0);
+    const longest = Array(n).fill(0), run = Array(n).fill(0), restRun = Array(n).fill(0), longestRest = Array(n).fill(0);
+
+    for (const r of rows) {
+      if (r.index === 0) { run.fill(0); restRun.fill(0); }
+      const on = new Set([...r.d, ...r.o]);
+      for (let i = 0; i < n; i++) {
+        if (on.has(i)) {
+          totals[i] += 1;
+          if (r.d.includes(i)) d[i] += 1; else o[i] += 1;
+          run[i] += 1; restRun[i] = 0; longest[i] = Math.max(longest[i], run[i]);
+        } else { run[i] = 0; restRun[i] += 1; longestRest[i] = Math.max(longestRest[i], restRun[i]); }
+      }
+    }
+
+    const max = Math.max(...totals), min = Math.min(...totals);
+    const spread = max - min;
+    const avg = totals.reduce((a, b) => a + b, 0) / n;
+    const variance = totals.reduce((a, b) => a + (b - avg) ** 2, 0) / n;
+    const roleImbalance = d.reduce((a, b, i) => a + Math.abs(b - o[i]), 0);
+    const maxConsec = Math.max(...longest);
+    const maxRest = Math.max(...longestRest);
+    const overCap = Math.max(0, maxConsec - Math.floor(MAX_STINT / shiftMinutes(n)));
+
+    return spread * 1e6 + overCap * 5e5 + variance * 400 + roleImbalance * 900 + maxConsec * 300 + maxRest * 60;
+  }
+
+  function buildBestSchedule(n, shiftsPerHalf, halves) {
+    const trials = 240;
+    let best = null, bestScore = Infinity;
+    for (let t = 0; t < trials; t++) {
+      const rows = simulate(n, shiftsPerHalf, halves);
+      const s = scoreRows(rows, n);
+      if (s < bestScore) { bestScore = s; best = rows; }
+    }
+    return best;
+  }
+
+  const playerChip = (id, role, names, incoming) =>
+    `<span class="chip ${role === "D" ? "d" : role === "O" ? "o" : "b"}${incoming && incoming.has(id) ? " in" : ""}">${esc(names[id])}</span>`;
+
+  const subChip = (id, kind, names) => `<span class="chip ${kind}">${esc(names[id])}</span>`;
+
+  function renderOutput(rows, names, keeper, halves) {
+    const n = names.length;
+    const shiftSec = shiftMinutes(n) * 60;
+    lastShiftSec = shiftSec;
+    const totalShifts = rows.length;
+
+    const shifts = names.map((_, i) => rows.reduce((a, r) => a + (r.d.includes(i) || r.o.includes(i) ? 1 : 0), 0));
+    const minutes = names.map((_, i) => (shifts[i] * shiftSec) / 60);
+    const dCounts = names.map((_, i) => rows.reduce((a, r) => a + (r.d.includes(i) ? 1 : 0), 0));
+    const oCounts = names.map((_, i) => rows.reduce((a, r) => a + (r.o.includes(i) ? 1 : 0), 0));
+
+    const longest = names.map((_, i) => {
+      let run = 0, best = 0;
+      for (const r of rows) {
+        if (r.index === 0) run = 0;
+        run = (r.d.includes(i) || r.o.includes(i)) ? run + 1 : 0;
+        best = Math.max(best, run);
+      }
+      return (best * shiftSec) / 60;
+    });
+
+    const maxMin = Math.max(...minutes), minMin = Math.min(...minutes), maxStint = Math.max(...longest);
+    const spreadShifts = Math.max(...shifts) - Math.min(...shifts);
+    const benchCount = n - 4;
+
+    $("outMeta").textContent = `${n} field players, 4 on the field, 2 defense and 2 offense. ${fmt(shiftSec)} shifts with 0:10 changeovers, two subs at a time.`;
+    $("keeperBadge").textContent = `Keeper: ${keeper}`;
+    $("metricMin").textContent = minMin.toFixed(1);
+    $("metricMax").textContent = maxMin.toFixed(1);
+    $("metricLongest").textContent = maxStint.toFixed(1);
+
+    let label = "Balanced, 6:00 cap", cls = "ok";
+    if (maxStint > MAX_STINT) { label = "Stint over cap"; cls = "bad"; }
+    else if (spreadShifts > 1) { label = "Uneven minutes"; cls = "warn"; }
+    else if (spreadShifts === 1) { label = "Close minutes, 6:00 cap"; cls = "warn"; }
+    $("fairnessBadge").innerHTML = `<span class="badge ${cls}">${label}</span>`;
+
+    $("summaryBody").innerHTML = names.map((name, i) => {
+      const pct = maxMin > 0 ? (minutes[i] / maxMin) * 100 : 0;
+      return `<tr><td>${esc(name)}</td><td class="num">${minutes[i].toFixed(1)}</td><td class="num">${dCounts[i]}</td><td class="num">${oCounts[i]}</td><td class="num">${longest[i].toFixed(1)}</td><td class="num">${totalShifts - shifts[i]}</td><td><div class="bar"><span style="width:${pct}%"></span></div></td></tr>`;
+    }).join("");
+
+    let html = "", currentHalf = 0, prevOn = new Set();
+    rows.forEach((r) => {
+      if (r.half !== currentHalf) {
+        if (currentHalf === 1) html += `<tr class="break-row"><th colspan="9">Halftime — reset the clock and run the same structure</th></tr>`;
+        currentHalf = r.half; prevOn = new Set();
+        html += `<tr class="half-row"><th colspan="9">Half ${r.half}</th></tr>`;
+      }
+      const on = new Set([...r.d, ...r.o]);
+      const incoming = r.index === 0 ? new Set() : new Set([...on].filter(id => !prevOn.has(id)));
+      const play = `${fmt(r.playStart)}–${fmt(r.playEnd)}`;
+      let window;
+      if (r.index < 6) window = `${fmt(r.windowStart)}–${fmt(r.windowEnd)}`;
+      else window = r.half === 1 && halves === 2 ? "Halftime" : "End";
+
+      const outCell = r.out.length ? r.out.map(id => subChip(id, "out", names)).join("") : `<span class="chip none">—</span>`;
+      const inCell = r.in.length ? r.in.map(id => subChip(id, "in", names)).join("") : `<span class="chip none">—</span>`;
+
+      html += `<tr><td class="play">${play}</td><td class="window">${window}</td><td>${outCell}</td><td>${inCell}</td><td>${r.d.slice(0, 1).map(id => playerChip(id, "D", names, incoming)).join("")}</td><td>${r.d.slice(1).map(id => playerChip(id, "D", names, incoming)).join("")}</td><td>${r.o.slice(0, 1).map(id => playerChip(id, "O", names, incoming)).join("")}</td><td>${r.o.slice(1).map(id => playerChip(id, "O", names, incoming)).join("")}</td><td>${r.bench.map(id => playerChip(id, "B", names, null)).join("")}</td></tr>`;
+      prevOn = on;
+    });
+    $("scheduleBody").innerHTML = html;
+
+    $("bottomNote").textContent = `Every player is capped at ${MAX_STINT}:00. The 10-second changeover is not rest. If the whistle is late, sub at the next whistle and trim the next shift.`;
+    $("output").hidden = false;
+    $("outMsg").textContent = "Schedule built.";
+    $("outMsg").className = "msg good";
+  }
+
+  function generate() {
+    const n = clamp(Number($("fieldCount").value) || 7, 6, 9);
+    $("fieldCount").value = n;
+
+    const raw = readNames();
+    const names = uniqueNames(raw);
+    const duplicates = raw.some((v, i) => v !== names[i]);
+    if (duplicates) [...$("rosterGrid").querySelectorAll("input")].forEach((inp, i) => { inp.value = names[i]; });
+
+    const keeper = cleanName($("keeper").value) || "Keeper";
+    const halves = Number($("halves").value) === 1 ? 1 : 2;
+
+    state = { fieldCount: n, keeper, halves, names };
+    $("keeper").value = keeper;
+    saveState();
+
+    const shiftSec = shiftMinutes(n) * 60;
+    const rows = buildBestSchedule(n, 7, halves);
+    lastRows = rows; lastNameList = names; lastKeeper = keeper;
+
+    renderOutput(rows, names, keeper, halves);
+
+    let msg = `${n - 4} bench players: two subs at a time, ${fmt(shiftSec)} shifts, ${MAX_STINT}:00 cap.`;
+    if (duplicates) msg += " Duplicate names were numbered.";
+    $("setupMsg").textContent = msg;
+    $("setupMsg").className = "msg good";
+  }
+
+  function copyText() {
+    if (!lastRows || !lastNameList) return;
+    const lines = [`Keeper: ${lastKeeper}`, ""];
+    let currentHalf = 0;
+    const twoHalves = lastRows.length > 7;
+    for (const r of lastRows) {
+      if (r.half !== currentHalf) {
+        if (currentHalf === 1) lines.push("", "Halftime", "");
+        currentHalf = r.half;
+        lines.push(`Half ${r.half}`);
+      }
+      const d = r.d.map(i => lastNameList[i]).join(", ");
+      const o = r.o.map(i => lastNameList[i]).join(", ");
+      const b = r.bench.map(i => lastNameList[i]).join(", ");
+      const outTxt = r.out.length ? r.out.map(i => lastNameList[i]).join(", ") : "—";
+      const inTxt = r.in.length ? r.in.map(i => lastNameList[i]).join(", ") : "—";
+      const window = r.index < 6 ? `${fmt(r.windowStart)}-${fmt(r.windowEnd)}` : r.half === 1 && twoHalves ? "Halftime" : "End";
+      lines.push(`${fmt(r.playStart)}-${fmt(r.playEnd)} | Changeover: ${window} | Out: ${outTxt} | In: ${inTxt} | D: ${d} | O: ${o} | Bench: ${b}`);
+    }
+    const text = lines.join("\n");
+    const done = () => { $("outMsg").textContent = "Copied to clipboard."; $("outMsg").className = "msg good"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    else fallbackCopy(text, done);
+  }
+
+  function fallbackCopy(text, done) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "absolute"; ta.style.left = "-9999px";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch {}
+    ta.remove();
+  }
+
+  function setInputsFromState() {
+    $("fieldCount").value = state.fieldCount;
+    $("keeper").value = state.keeper || "Keeper";
+    $("halves").value = String(state.halves);
+  }
+
+  $("fieldCount").addEventListener("input", () => {
+    const n = clamp(Number($("fieldCount").value) || 7, 6, 9);
+    state.names = readNames();
+    state.fieldCount = n;
+    state.halves = defaultHalves(n);
+    $("halves").value = String(state.halves);
+    renderRoster();
+    saveState();
+    $("setupMsg").textContent = "Roster size changed. Press Build schedule.";
+    $("setupMsg").className = "msg";
+  });
+
+  $("keeper").addEventListener("input", () => {
+    $("keeper").value = $("keeper").value.replace(/\s+/g, " ");
+    state.keeper = cleanName($("keeper").value);
+    saveState();
+  });
+
+  $("halves").addEventListener("change", () => {
+    state.halves = Number($("halves").value);
+    saveState();
+    $("setupMsg").textContent = "Settings changed. Press Build schedule.";
+    $("setupMsg").className = "msg";
+  });
+
+  $("shuffle").addEventListener("click", () => { state.names = shuffle(readNames()); renderRoster(); saveState(); generate(); });
+  $("generate").addEventListener("click", generate);
+  $("rebuild").addEventListener("click", generate);
+  $("printBtn").addEventListener("click", () => window.print());
+  $("copyBtn").addEventListener("click", copyText);
+
+  $("reset").addEventListener("click", () => {
+    try { localStorage.removeItem(KEY); } catch {}
+    state = { fieldCount: 7, keeper: "Keeper", halves: 2, names: SAMPLE.slice(0, 7) };
+    setInputsFromState();
+    renderRoster();
+    generate();
+  });
+
+  const saved = loadState();
+  if (saved) {
+    state = { ...state, ...saved };
+    state.fieldCount = clamp(Number(state.fieldCount) || 7, 6, 9);
+    state.halves = Number(state.halves) === 1 ? 1 : 2;
+    state.keeper = cleanName(state.keeper) || "Keeper";
+    if (!Array.isArray(state.names) || state.names.length !== state.fieldCount) {
+      state.names = Array.from({ length: state.fieldCount }, (_, i) => defaultName(i));
+    }
+  }
+  setInputsFromState();
+  renderRoster();
+  generate();
+})();
+</script>
+</body>
+</html>
