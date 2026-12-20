@@ -358,8 +358,7 @@
         });
       }
 
-      // Pure play-clock values: shift i plays from i*shiftSec to (i+1)*shiftSec.
-      // The changeover window trails the play end. No window padding inside playStart.
+      // Play-clock values only; window trails the play end.
       const localIndex = shift % shiftsPerHalf;
       const playStart = localIndex * shiftSec;
       const playEnd = playStart + shiftSec;
@@ -464,11 +463,12 @@
       return `<tr><td>${esc(name)}</td><td class="num">${minutes[i].toFixed(1)}</td><td class="num">${dCounts[i]}</td><td class="num">${oCounts[i]}</td><td class="num">${longest[i].toFixed(1)}</td><td class="num">${totalShifts - shifts[i]}</td><td><div class="bar"><span style="width:${pct}%"></span></div></td></tr>`;
     }).join("");
 
-    // Countdown clock anchored to the play clock only.
-    // Each half's playable time = shiftsPerHalf * shiftSec, starting at that total and counting to 0.
-    // The sub window is the 10s trailing each shift's play end (whistle -> changeover), also counting down.
+    // Countdown clock. The half's full clock length includes the trailing changeover of
+    // every shift, so the half starts at shiftsPerHalf * (shiftSec + WINDOW_SEC).
+    // Each shift's play window is measured back from that anchor by its play-only offset
+    // PLUS the changeovers that follow it, so shift 0 starts exactly at the half length.
     const shiftsPerHalf = rows.length / (halves === 2 ? 2 : 1);
-    const halfLenSec = shiftsPerHalf * shiftSec;
+    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
 
     let html = "", currentHalf = 0, prevOn = new Set();
     rows.forEach((r) => {
@@ -480,16 +480,18 @@
       const on = new Set([...r.d, ...r.o]);
       const incoming = r.index === 0 ? new Set() : new Set([...on].filter(id => !prevOn.has(id)));
 
-      // Play window: from (halfLen - playStart) down to (halfLen - playEnd). Shift 0 starts at halfLen.
-      const playFrom = halfLenSec - r.playStart;
-      const playTo = halfLenSec - r.playEnd;
+      // Offset from the half start to this shift's play start = play time before it
+      // + the changeover after every earlier shift.
+      const prePlay = r.playStart + r.index * WINDOW_SEC;
+      const playFrom = halfLenSec - prePlay;
+      const playTo = playFrom - shiftSec;
       const play = `${fmt(playFrom)}–${fmt(playTo)}`;
 
       // Sub window: the 10s right after the shift ends, counting down from the boundary.
       let window;
       if (r.index < shiftsPerHalf - 1) {
-        const winFrom = halfLenSec - r.playEnd;
-        const winTo = halfLenSec - r.windowEnd;
+        const winFrom = playTo;
+        const winTo = playTo - WINDOW_SEC;
         window = `${fmt(winFrom)}–${fmt(winTo)}`;
       } else {
         window = r.half === 1 && halves === 2 ? "Halftime" : "End";
@@ -542,7 +544,7 @@
     const shiftSec = lastShiftSec;
     const halves = lastRows.length > 7 ? 2 : 1;
     const shiftsPerHalf = lastRows.length / halves;
-    const halfLenSec = shiftsPerHalf * shiftSec;
+    const halfLenSec = shiftsPerHalf * (shiftSec + WINDOW_SEC);
     const lines = [`Keeper: ${lastKeeper}`, ""];
     let currentHalf = 0;
     for (const r of lastRows) {
@@ -556,9 +558,10 @@
       const b = r.bench.map(i => lastNameList[i]).join(", ");
       const outTxt = r.out.length ? r.out.map(i => lastNameList[i]).join(", ") : "—";
       const inTxt = r.in.length ? r.in.map(i => lastNameList[i]).join(", ") : "—";
-      const playFrom = halfLenSec - r.playStart, playTo = halfLenSec - r.playEnd;
+      const prePlay = r.playStart + r.index * WINDOW_SEC;
+      const playFrom = halfLenSec - prePlay, playTo = playFrom - shiftSec;
       let window;
-      if (r.index < shiftsPerHalf - 1) window = `${fmt(halfLenSec - r.playEnd)}-${fmt(halfLenSec - r.windowEnd)}`;
+      if (r.index < shiftsPerHalf - 1) window = `${fmt(playTo)}-${fmt(playTo - WINDOW_SEC)}`;
       else window = r.half === 1 && halves === 2 ? "Halftime" : "End";
       lines.push(`${fmt(playFrom)}-${fmt(playTo)} | Sub Window: ${window} | D: ${d} | O: ${o} | Out: ${outTxt} | In: ${inTxt} | Bench: ${b}`);
     }
