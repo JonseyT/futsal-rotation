@@ -43,7 +43,7 @@
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
 </style>
 <style>
-  .app { max-width: 760px; margin: 0 auto; padding: 4px 0 28px; }
+  .app { max-width: 860px; margin: 0 auto; padding: 4px 0 28px; }
   .eyebrow { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--host-primary); font-weight: 600; margin-bottom: 6px; }
   h1 { font-size: 24px; line-height: 1.2; font-weight: 500; margin: 0 0 8px; }
   .lede { margin: 0; font-size: 14px; line-height: 1.5; color: var(--host-fg-muted); }
@@ -91,11 +91,12 @@
   .bar span { display: block; height: 100%; background: var(--host-primary); border-radius: 3px; }
   .num { font-variant-numeric: tabular-nums; }
   .schedule { table-layout: fixed; }
-  .schedule .play { width: 60px; font-variant-numeric: tabular-nums; font-size: 11px; }
-  .schedule .window { width: 60px; font-variant-numeric: tabular-nums; font-size: 10px; color: var(--host-fg-muted); }
-  .schedule .sub-col { width: 15%; }
-  .schedule .role-col { width: 9%; }
+  .schedule .play { width: 58px; font-variant-numeric: tabular-nums; font-size: 11px; white-space: nowrap; }
+  .schedule .window { width: 58px; font-variant-numeric: tabular-nums; font-size: 10px; color: var(--host-fg-muted); white-space: nowrap; }
+  .schedule .sub-col { width: 17%; }
+  .schedule .role-col { width: 8%; }
   .schedule .bench-col { width: 17%; }
+  .schedule td { overflow-wrap: anywhere; }
   .chip { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 3px 6px; margin: 1px; border-radius: 5px; font-size: 11px; font-weight: 500; border: 1px solid transparent; overflow-wrap: anywhere; line-height: 1.2; }
   .chip.d { background: rgba(30,58,138,.14); border-color: rgba(30,58,138,.38); color: var(--host-fg); }
   .chip.o { background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.38); color: var(--host-fg); }
@@ -119,12 +120,14 @@
     .chip.d { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.45); }
     .dot.d { background: rgba(59,130,246,.6); }
   }
-  @media (max-width: 620px) {
+  @media (max-width: 680px) {
     .settings { grid-template-columns: 1fr 1fr; }
     .fairness { grid-template-columns: 1fr 1fr; }
     .schedule { font-size: 11px; }
-    .schedule .sub-col { width: 16%; }
-    .schedule .bench-col { width: 15%; }
+    .schedule .play, .schedule .window { width: 52px; }
+    .schedule .sub-col { width: 18%; }
+    .schedule .role-col { width: 8%; }
+    .schedule .bench-col { width: 16%; }
   }
   @media print {
     .setup, .actions, .legend, .no-print { display: none !important; }
